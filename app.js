@@ -1,7 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 import { getDatabase, ref as dbRef, get, update } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-database.js";
-import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-storage.js";
 import { firebaseConfig, isFirebaseConfigured } from "./firebase-config.js";
 
 const connectionBadge = document.getElementById("connectionBadge");
@@ -46,6 +45,7 @@ const sendStatusText = document.getElementById("sendStatusText");
 const toastEl = document.getElementById("toast");
 
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
+const MAX_RTDB_DATA_URL_CHARS = 9_500_000;
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 const state = {
@@ -65,7 +65,6 @@ const state = {
 
 let auth = null;
 let db = null;
-let storage = null;
 
 let toastTimer;
 function showToast(msg) {
@@ -103,7 +102,6 @@ async function initFirebaseAndSession() {
     const app = initializeApp(firebaseConfig);
     auth = getAuth(app);
     db = getDatabase(app);
-    storage = getStorage(app);
 
     await signInAnonymously(auth);
     const snap = await get(dbRef(db, `sessions/${state.sessionCode}`));
@@ -339,6 +337,25 @@ function exportPngBlob() {
   });
 }
 
+function exportCompactPngDataUrl() {
+  const sizes = [
+    [960, 540],
+    [640, 360]
+  ];
+  for (const [w, h] of sizes) {
+    const exportCanvas = document.createElement("canvas");
+    exportCanvas.width = w;
+    exportCanvas.height = h;
+    const ectx = exportCanvas.getContext("2d");
+    ectx.drawImage(previewCanvas, 0, 0, w, h);
+    const dataUrl = exportCanvas.toDataURL("image/png");
+    if (dataUrl.length <= MAX_RTDB_DATA_URL_CHARS) {
+      return dataUrl;
+    }
+  }
+  return null;
+}
+
 downloadPngBtn.addEventListener("click", async () => {
   if (!state.activeImage) return;
   const blob = await exportPngBlob();
@@ -362,17 +379,17 @@ sendToCarBtn.addEventListener("click", async () => {
 
   sendToCarBtn.disabled = true;
   sendToCarBtn.textContent = "Sending…";
-  setSendBanner("", "Uploading wallpaper to your car…");
+  setSendBanner("", "Saving wallpaper to your car session…");
 
   try {
-    const pngBlob = await exportPngBlob();
-    const path = `wallpapers/${state.sessionCode}/wallpaper_${Date.now()}.png`;
-    const fileRef = storageRef(storage, path);
-    await uploadBytes(fileRef, pngBlob, { contentType: "image/png" });
-    const downloadURL = await getDownloadURL(fileRef);
+    const dataUrl = exportCompactPngDataUrl();
+    if (!dataUrl) {
+      setSendBanner("error", "Image is too large for Realtime Database. Download the PNG or use a smaller cutout.");
+      return;
+    }
 
     await update(dbRef(db, `sessions/${state.sessionCode}`), {
-      wallpaperUrl: downloadURL,
+      wallpaperDataUrl: dataUrl,
       wallpaperUpdatedAt: Date.now(),
       updatedByUid: auth.currentUser ? auth.currentUser.uid : null
     });
@@ -381,7 +398,7 @@ sendToCarBtn.addEventListener("click", async () => {
     showToast("Sent to car");
   } catch (err) {
     console.error(err);
-    setSendBanner("error", "Upload failed. Check Firebase config and session status.");
+    setSendBanner("error", "Save failed. Check Firebase config, database rules, and session status.");
   } finally {
     sendToCarBtn.disabled = false;
     sendToCarBtn.textContent = "Send to car";
