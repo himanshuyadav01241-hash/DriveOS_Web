@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0a0a0c" />
+  <title>DriveOS Remote Wallpaper Studio</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header / Connection Status -->
+    <header class="top-bar">
+      <div class="brand-name">DriveOS</div>
+      <div id="connectionBadge" class="status-pill status-checking" role="status">
+        <span class="status-dot"></span>
+        <span id="connectionText">Checking…</span>
+      </div>
+    </header>
+
+    <!-- Hero matching screenshot -->
+    <section class="hero">
+      <p class="eyebrow">YOUR CAR</p>
+      <h1 class="hero-title">Put your own car on the screen.</h1>
+      <p class="hero-desc">
+        Three steps, about two minutes, free. Gemini turns any photo of your car into a studio picture, and this page sends it to the car screen.
+      </p>
+      <p class="hero-note">
+        The code works for 15 minutes. If it runs out, save your picture, get a new code on the car screen and carry on from step 3.
+      </p>
+    </section>
+
+    <main class="steps-stack">
+      <!-- STEP 1 -->
+      <section class="step-card">
+        <div class="step-head">
+          <span class="step-badge">1</span>
+          <h2>Take a photo of your car</h2>
+        </div>
+        <p class="step-body">
+          In daylight, with the whole car in view. Any angle works; standing at a front corner works best. An old photo from your gallery is fine too.
+        </p>
+      </section>
+
+      <!-- STEP 2 -->
+      <section class="step-card">
+        <div class="step-head">
+          <span class="step-badge">2</span>
+          <h2>Make the studio picture in Gemini</h2>
+        </div>
+
+        <ol class="instruction-list">
+          <li>Tap <strong>Copy instruction</strong>, then <strong>Open Gemini</strong> (free, sign in with Google).</li>
+          <li>In Gemini, tap <strong>+</strong> and add your car photo.</li>
+          <li>Paste the instruction in the message box and send it.</li>
+          <li>Open the picture Gemini makes and tap <strong>Download</strong> (or hold it and Save).</li>
+        </ol>
+
+        <div class="plate-prompt-row">
+          <label for="promptPlateInput">Number plate text (optional)</label>
+          <input type="text" id="promptPlateInput" class="dark-input" placeholder="e.g. HR 26 DK 8337" maxlength="18" />
+        </div>
+
+        <textarea id="aiPromptOutput" class="prompt-box" rows="7" readonly></textarea>
+
+        <div class="button-stack">
+          <button type="button" id="copyPromptBtn" class="btn-pill-white">Copy instruction</button>
+          <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer" class="btn-pill-outline">Open Gemini</a>
+        </div>
+
+        <p class="tip-text">
+          Wheels or details came out different? Reply in Gemini: &ldquo;Keep my car exactly as in the photo, only change the background and angle.&rdquo;
+        </p>
+      </section>
+
+      <!-- STEP 3 -->
+      <section class="step-card">
+        <div class="step-head">
+          <span class="step-badge">3</span>
+          <h2>Send it to your car</h2>
+        </div>
+
+        <label class="file-picker-label" for="fileInput">The picture from Gemini</label>
+        <div class="file-input-wrap" id="dropZone">
+          <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" />
+          <span id="fileNameDisplay" class="file-name">no file selected</span>
+        </div>
+
+        <p id="uploadError" class="inline-error hidden" role="alert"></p>
+
+        <!-- Optional preview & quick editor (appears after selecting image) -->
+        <div id="previewArea" class="preview-area hidden">
+          <div class="canvas-stage checkerboard">
+            <canvas id="previewCanvas" width="1280" height="720"></canvas>
+          </div>
+
+          <div class="editor-toolbar">
+            <button type="button" id="removeBgBtn" class="btn-sm-dark">Remove Background</button>
+            <button type="button" id="rotateRightBtn" class="btn-sm-dark">Rotate 90°</button>
+            <button type="button" id="resetImageBtn" class="btn-sm-dark">Reset</button>
+            <button type="button" id="downloadPngBtn" class="btn-sm-dark">Download PNG</button>
+          </div>
+
+          <div id="bgProgressWrap" class="progress-wrap hidden">
+            <div class="progress-meta">
+              <span id="bgProgressLabel">Removing background…</span>
+              <span id="bgProgressPct">0%</span>
+            </div>
+            <div class="progress-track">
+              <div id="bgProgressBar" class="progress-fill" style="width: 0%"></div>
+            </div>
+          </div>
+          <p id="bgError" class="inline-error hidden" role="alert"></p>
+
+          <details class="adjustments-details">
+            <summary>Image &amp; plate adjustments</summary>
+            <div class="controls-grid">
+              <div class="control-group">
+                <label for="zoomRange">Zoom <span id="zoomVal">100%</span></label>
+                <input type="range" id="zoomRange" min="0.5" max="2.5" step="0.05" value="1" />
+              </div>
+              <div class="control-group">
+                <label for="brightnessRange">Brightness <span id="brightnessVal">100%</span></label>
+                <input type="range" id="brightnessRange" min="50" max="150" step="1" value="100" />
+              </div>
+              <div class="control-group">
+                <label for="contrastRange">Contrast <span id="contrastVal">100%</span></label>
+                <input type="range" id="contrastRange" min="50" max="150" step="1" value="100" />
+              </div>
+              <div class="control-group">
+                <label for="plateTextInput">Plate overlay text</label>
+                <input type="text" id="plateTextInput" class="dark-input" placeholder="e.g. DL 01 AB 1234" maxlength="16" />
+              </div>
+              <div class="control-group">
+                <label for="plateSizeRange">Plate text size <span id="plateSizeVal">28px</span></label>
+                <input type="range" id="plateSizeRange" min="14" max="72" step="1" value="28" />
+              </div>
+              <div class="control-group">
+                <label for="plateYRange">Plate vertical pos <span id="plateYVal">68%</span></label>
+                <input type="range" id="plateYRange" min="5" max="95" step="1" value="68" />
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <button type="button" id="sendToCarBtn" class="btn-pill-send" disabled>Send to car</button>
+
+        <div id="sendStatusWrap" class="status-banner hidden" role="status">
+          <span id="sendStatusText"></span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
